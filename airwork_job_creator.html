@@ -1,0 +1,858 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AIRワーク 求人作成ツール</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@300;400;500;700&family=Space+Mono:wght@400;700&display=swap');
+
+  :root {
+    --bg: #0d0f14;
+    --surface: #161a22;
+    --surface2: #1e2330;
+    --border: #2a3040;
+    --accent: #4f8ef7;
+    --accent2: #7c6af7;
+    --success: #3ecf8e;
+    --warning: #f7a84f;
+    --danger: #f74f6a;
+    --text: #e8eaf0;
+    --text-muted: #6b7489;
+    --text-dim: #3a4155;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Noto Sans JP', sans-serif;
+    font-weight: 300;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* 背景グリッド */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(var(--border) 1px, transparent 1px),
+      linear-gradient(90deg, var(--border) 1px, transparent 1px);
+    background-size: 40px 40px;
+    opacity: 0.3;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .container {
+    max-width: 860px;
+    margin: 0 auto;
+    padding: 40px 24px 80px;
+    position: relative;
+    z-index: 1;
+  }
+
+  /* ヘッダー */
+  .header {
+    margin-bottom: 48px;
+    padding-bottom: 24px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .header-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    background: rgba(79, 142, 247, 0.1);
+    border: 1px solid rgba(79, 142, 247, 0.3);
+    color: var(--accent);
+    font-family: 'Space Mono', monospace;
+    font-size: 11px;
+    padding: 4px 12px;
+    border-radius: 2px;
+    letter-spacing: 0.1em;
+    margin-bottom: 16px;
+  }
+
+  .header-badge::before {
+    content: '';
+    width: 6px;
+    height: 6px;
+    background: var(--accent);
+    border-radius: 50%;
+    animation: pulse 2s infinite;
+  }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.3; }
+  }
+
+  h1 {
+    font-size: 28px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    line-height: 1.2;
+    background: linear-gradient(135deg, var(--text) 0%, var(--accent) 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    margin-bottom: 8px;
+  }
+
+  .header-sub {
+    color: var(--text-muted);
+    font-size: 14px;
+  }
+
+  /* セクション */
+  .section {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 28px;
+    margin-bottom: 20px;
+    transition: border-color 0.2s;
+  }
+
+  .section:hover {
+    border-color: var(--accent);
+  }
+
+  .section-header {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 20px;
+  }
+
+  .section-num {
+    font-family: 'Space Mono', monospace;
+    font-size: 11px;
+    color: var(--accent);
+    background: rgba(79, 142, 247, 0.1);
+    border: 1px solid rgba(79, 142, 247, 0.2);
+    width: 28px;
+    height: 28px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 4px;
+    flex-shrink: 0;
+  }
+
+  .section-title {
+    font-size: 15px;
+    font-weight: 500;
+    color: var(--text);
+  }
+
+  .section-desc {
+    font-size: 12px;
+    color: var(--text-muted);
+    margin-left: auto;
+  }
+
+  /* フォーム要素 */
+  label {
+    display: block;
+    font-size: 12px;
+    color: var(--text-muted);
+    margin-bottom: 8px;
+    letter-spacing: 0.05em;
+  }
+
+  input[type="password"],
+  textarea {
+    width: 100%;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    color: var(--text);
+    font-family: 'Noto Sans JP', sans-serif;
+    font-size: 14px;
+    padding: 12px 16px;
+    transition: border-color 0.2s, box-shadow 0.2s;
+    outline: none;
+    resize: vertical;
+  }
+
+  input[type="password"]:focus,
+  textarea:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px rgba(79, 142, 247, 0.1);
+  }
+
+  textarea {
+    min-height: 90px;
+    line-height: 1.7;
+  }
+
+  /* ファイルドロップゾーン */
+  .drop-zone {
+    border: 2px dashed var(--border);
+    border-radius: 8px;
+    padding: 40px 24px;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.2s;
+    position: relative;
+  }
+
+  .drop-zone:hover, .drop-zone.dragover {
+    border-color: var(--accent);
+    background: rgba(79, 142, 247, 0.05);
+  }
+
+  .drop-zone input {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    cursor: pointer;
+  }
+
+  .drop-icon {
+    font-size: 36px;
+    margin-bottom: 12px;
+    display: block;
+  }
+
+  .drop-text {
+    font-size: 14px;
+    color: var(--text-muted);
+    margin-bottom: 6px;
+  }
+
+  .drop-hint {
+    font-size: 12px;
+    color: var(--text-dim);
+  }
+
+  .file-loaded {
+    background: rgba(62, 207, 142, 0.05);
+    border-color: var(--success);
+    padding: 16px 24px;
+  }
+
+  .file-loaded-info {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    justify-content: center;
+  }
+
+  .file-name {
+    font-family: 'Space Mono', monospace;
+    font-size: 13px;
+    color: var(--success);
+  }
+
+  .file-meta {
+    font-size: 12px;
+    color: var(--text-muted);
+  }
+
+  /* プリセットボタン */
+  .presets {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+
+  .preset-btn {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    color: var(--text-muted);
+    font-family: 'Noto Sans JP', sans-serif;
+    font-size: 12px;
+    padding: 6px 12px;
+    border-radius: 4px;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+
+  .preset-btn:hover {
+    border-color: var(--accent2);
+    color: var(--accent2);
+    background: rgba(124, 106, 247, 0.08);
+  }
+
+  /* データプレビュー */
+  .preview-table-wrap {
+    overflow-x: auto;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    margin-top: 4px;
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12px;
+  }
+
+  thead tr {
+    background: var(--surface2);
+  }
+
+  th {
+    padding: 10px 14px;
+    text-align: left;
+    color: var(--text-muted);
+    font-weight: 500;
+    font-family: 'Space Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 0.05em;
+    white-space: nowrap;
+    border-bottom: 1px solid var(--border);
+  }
+
+  td {
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--border);
+    color: var(--text);
+    vertical-align: top;
+  }
+
+  td.truncate {
+    max-width: 240px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  tr:last-child td { border-bottom: none; }
+
+  tr:hover td { background: rgba(255,255,255,0.02); }
+
+  /* 実行ボタン */
+  .run-btn {
+    width: 100%;
+    padding: 16px;
+    background: linear-gradient(135deg, var(--accent) 0%, var(--accent2) 100%);
+    border: none;
+    border-radius: 8px;
+    color: #fff;
+    font-family: 'Noto Sans JP', sans-serif;
+    font-size: 15px;
+    font-weight: 700;
+    cursor: pointer;
+    letter-spacing: 0.05em;
+    transition: opacity 0.2s, transform 0.1s;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .run-btn::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(135deg, rgba(255,255,255,0.1) 0%, transparent 100%);
+  }
+
+  .run-btn:hover { opacity: 0.9; transform: translateY(-1px); }
+  .run-btn:active { transform: translateY(0); }
+  .run-btn:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
+
+  /* ログ */
+  .log-area {
+    background: #080a0f;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 20px;
+    font-family: 'Space Mono', monospace;
+    font-size: 12px;
+    line-height: 1.8;
+    max-height: 300px;
+    overflow-y: auto;
+    display: none;
+  }
+
+  .log-area.visible { display: block; }
+
+  .log-line { margin-bottom: 2px; }
+  .log-info { color: var(--text-muted); }
+  .log-success { color: var(--success); }
+  .log-warn { color: var(--warning); }
+  .log-error { color: var(--danger); }
+  .log-processing { color: var(--accent); }
+
+  /* 結果テーブル */
+  .result-section {
+    display: none;
+    margin-top: 20px;
+  }
+
+  .result-section.visible { display: block; }
+
+  .result-row-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 20px;
+    margin-bottom: 16px;
+    transition: border-color 0.2s;
+  }
+
+  .result-row-card:hover { border-color: var(--accent2); }
+
+  .result-row-num {
+    font-family: 'Space Mono', monospace;
+    font-size: 11px;
+    color: var(--accent);
+    margin-bottom: 12px;
+  }
+
+  .result-field {
+    margin-bottom: 12px;
+  }
+
+  .result-field:last-child { margin-bottom: 0; }
+
+  .result-field-label {
+    font-size: 11px;
+    color: var(--text-muted);
+    margin-bottom: 4px;
+    letter-spacing: 0.05em;
+  }
+
+  .result-field-value {
+    font-size: 13px;
+    color: var(--text);
+    background: var(--surface2);
+    border-radius: 4px;
+    padding: 8px 12px;
+    line-height: 1.6;
+    white-space: pre-wrap;
+    word-break: break-all;
+  }
+
+  /* ダウンロードボタン */
+  .dl-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    background: rgba(62, 207, 142, 0.1);
+    border: 1px solid rgba(62, 207, 142, 0.3);
+    color: var(--success);
+    font-family: 'Noto Sans JP', sans-serif;
+    font-size: 14px;
+    font-weight: 500;
+    padding: 12px 24px;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: all 0.2s;
+    margin-top: 8px;
+  }
+
+  .dl-btn:hover {
+    background: rgba(62, 207, 142, 0.15);
+    transform: translateY(-1px);
+  }
+
+  /* プログレスバー */
+  .progress-wrap {
+    background: var(--surface2);
+    border-radius: 4px;
+    height: 4px;
+    overflow: hidden;
+    margin-top: 12px;
+    display: none;
+  }
+
+  .progress-wrap.visible { display: block; }
+
+  .progress-bar {
+    height: 100%;
+    background: linear-gradient(90deg, var(--accent), var(--accent2));
+    border-radius: 4px;
+    transition: width 0.4s ease;
+    width: 0%;
+  }
+
+  .progress-label {
+    font-family: 'Space Mono', monospace;
+    font-size: 11px;
+    color: var(--text-muted);
+    margin-top: 6px;
+    text-align: right;
+  }
+
+  /* スクロールバー */
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track { background: var(--surface2); }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+  ::-webkit-scrollbar-thumb:hover { background: var(--text-muted); }
+</style>
+</head>
+<body>
+<div class="container">
+
+  <!-- ヘッダー -->
+  <div class="header">
+    <div class="header-badge">AIR WORK JOB CREATOR</div>
+    <h1>求人一括作成ツール</h1>
+    <p class="header-sub">ひな形Excelを読み込み、Claudeが指示に合わせて求人文章を自動生成します</p>
+  </div>
+
+  <!-- STEP 1: APIキー -->
+  <div class="section">
+    <div class="section-header">
+      <div class="section-num">01</div>
+      <div class="section-title">Anthropic APIキー</div>
+      <div class="section-desc">claude.ai の設定から取得</div>
+    </div>
+    <label>API KEY</label>
+    <input type="password" id="apiKey" placeholder="sk-ant-api03-..." autocomplete="off">
+  </div>
+
+  <!-- STEP 2: ファイル読み込み -->
+  <div class="section">
+    <div class="section-header">
+      <div class="section-num">02</div>
+      <div class="section-title">ひな形Excelファイル</div>
+      <div class="section-desc">AIRワークから抽出したXLSX</div>
+    </div>
+    <div class="drop-zone" id="dropZone">
+      <input type="file" id="fileInput" accept=".xlsx,.xls">
+      <span class="drop-icon">📂</span>
+      <div class="drop-text">クリックまたはファイルをドロップ</div>
+      <div class="drop-hint">.xlsx / .xls 形式対応</div>
+    </div>
+
+    <div id="previewWrap" style="display:none; margin-top:16px;">
+      <div style="font-size:12px; color:var(--text-muted); margin-bottom:10px;">
+        📋 読み込みデータ（H列・O列・BF列 プレビュー）
+      </div>
+      <div class="preview-table-wrap">
+        <table id="previewTable">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>H列 職種名</th>
+              <th>O列 仕事内容</th>
+              <th>BF列 キャッチコピー</th>
+            </tr>
+          </thead>
+          <tbody id="previewBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- STEP 3: 編集指示 -->
+  <div class="section">
+    <div class="section-header">
+      <div class="section-num">03</div>
+      <div class="section-title">編集指示</div>
+      <div class="section-desc">ターゲット・トーン・方向性を入力</div>
+    </div>
+    <div class="presets">
+      <button class="preset-btn" onclick="setPreset('20代未経験の方が応募したくなるように、フレッシュで挑戦的な文体で作成してください。')">20代未経験向け</button>
+      <button class="preset-btn" onclick="setPreset('地方から東京に上京したい方が応募したくなる求人名・仕事内容にしてください。上京支援や都会での生活に触れながら作成してください。')">上京希望者向け</button>
+      <button class="preset-btn" onclick="setPreset('30代〜40代のキャリアチェンジを考えている方が安心して応募できるよう、経験を活かせる点と安定感を強調して作成してください。')">キャリアチェンジ向け</button>
+      <button class="preset-btn" onclick="setPreset('育児や家庭と両立したい女性が応募したくなるよう、働きやすさ・柔軟性・サポート体制を前面に出して作成してください。')">ママ・女性向け</button>
+    </div>
+    <label>指示内容</label>
+    <textarea id="instruction" placeholder="例: 20代未経験の方が応募したくなるように作成してください。"></textarea>
+  </div>
+
+  <!-- 実行ボタン -->
+  <button class="run-btn" id="runBtn" onclick="runProcess()">
+    ⚡ Claude で求人を生成する
+  </button>
+
+  <div class="progress-wrap" id="progressWrap">
+    <div class="progress-bar" id="progressBar"></div>
+  </div>
+  <div id="progressLabel" style="display:none;" class="progress-label"></div>
+
+  <!-- ログ -->
+  <div class="log-area" id="logArea"></div>
+
+  <!-- 結果 -->
+  <div class="result-section" id="resultSection">
+    <div class="section">
+      <div class="section-header">
+        <div class="section-num">✅</div>
+        <div class="section-title">生成完了</div>
+      </div>
+      <div id="resultCards"></div>
+      <button class="dl-btn" onclick="downloadExcel()">
+        ⬇ Excelをダウンロード（作成求人フォルダへ保存）
+      </button>
+    </div>
+  </div>
+
+</div>
+
+<script>
+let workbook = null;
+let originalData = [];
+let editedData = [];
+
+// ファイル読み込み
+const dropZone = document.getElementById('dropZone');
+const fileInput = document.getElementById('fileInput');
+
+dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('dragover'); });
+dropZone.addEventListener('dragleave', () => dropZone.classList.remove('dragover'));
+dropZone.addEventListener('drop', e => {
+  e.preventDefault();
+  dropZone.classList.remove('dragover');
+  if (e.dataTransfer.files[0]) loadFile(e.dataTransfer.files[0]);
+});
+fileInput.addEventListener('change', e => { if (e.target.files[0]) loadFile(e.target.files[0]); });
+
+function loadFile(file) {
+  const reader = new FileReader();
+  reader.onload = e => {
+    const data = new Uint8Array(e.target.result);
+    workbook = XLSX.read(data, { type: 'array' });
+
+    const ws = workbook.Sheets[workbook.SheetNames[0]];
+    const rows = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' });
+
+    if (rows.length < 2) {
+      alert('データ行がありません');
+      return;
+    }
+
+    // H=7, O=14, BF=57 (0始まり)
+    originalData = rows.slice(1).filter(r => r[7] || r[14]).map((r, i) => ({
+      rowIndex: i + 1,
+      title: r[7] || '',
+      description: r[14] || '',
+      subtitle: r[57] || '',
+      _fullRow: r
+    }));
+
+    // ファイル情報表示
+    dropZone.innerHTML = `
+      <div class="file-loaded-info">
+        <span style="font-size:24px;">✅</span>
+        <div>
+          <div class="file-name">${file.name}</div>
+          <div class="file-meta">${originalData.length}件のデータを読み込みました</div>
+        </div>
+      </div>
+    `;
+    dropZone.classList.add('file-loaded');
+
+    // プレビュー表示
+    const tbody = document.getElementById('previewBody');
+    tbody.innerHTML = originalData.map((d, i) => `
+      <tr>
+        <td style="color:var(--text-muted); font-family:'Space Mono',monospace;">${i + 1}</td>
+        <td class="truncate">${d.title}</td>
+        <td class="truncate" style="color:var(--text-muted);">${d.description.substring(0,60)}${d.description.length>60?'…':''}</td>
+        <td class="truncate" style="color:var(--accent2);">${d.subtitle}</td>
+      </tr>
+    `).join('');
+    document.getElementById('previewWrap').style.display = 'block';
+  };
+  reader.readAsArrayBuffer(file);
+}
+
+// プリセット
+function setPreset(text) {
+  document.getElementById('instruction').value = text;
+}
+
+// ログ
+function log(msg, type = 'info') {
+  const area = document.getElementById('logArea');
+  area.classList.add('visible');
+  const line = document.createElement('div');
+  line.className = `log-line log-${type}`;
+  const time = new Date().toLocaleTimeString('ja-JP');
+  line.textContent = `[${time}] ${msg}`;
+  area.appendChild(line);
+  area.scrollTop = area.scrollHeight;
+}
+
+// 進捗更新
+function setProgress(current, total) {
+  const pct = Math.round((current / total) * 100);
+  document.getElementById('progressBar').style.width = pct + '%';
+  document.getElementById('progressLabel').textContent = `${current} / ${total} 件処理中 (${pct}%)`;
+}
+
+// Claude API 呼び出し
+async function callClaude(apiKey, title, description, subtitle, instruction) {
+  const prompt = `あなたは求人作成の専門家です。
+以下の既存求人情報を元に、指示に従ってH列・O列・BF列を書き直してください。
+
+【既存情報】
+職種名(H列): ${title}
+仕事内容(O列): ${description}
+キャッチコピー(BF列): ${subtitle}
+
+【編集指示】
+${instruction}
+
+【出力形式】
+以下のJSON形式のみで出力してください。前置き・解説・\`\`\`は不要です。
+{
+  "title": "新しい職種名（20文字以内）",
+  "description": "新しい仕事内容（既存情報を活かしつつ指示のターゲット層に合わせた文章）",
+  "subtitle": "新しいキャッチコピー（30文字以内）"
+}`;
+
+  const res = await fetch('https://api.anthropic.com/v1/messages', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'x-api-key': apiKey,
+      'anthropic-version': '2023-06-01',
+      'anthropic-dangerous-direct-browser-access': 'true'
+    },
+    body: JSON.stringify({
+      model: 'claude-sonnet-4-20250514',
+      max_tokens: 1500,
+      messages: [{ role: 'user', content: prompt }]
+    })
+  });
+
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.error?.message || `API Error ${res.status}`);
+  }
+
+  const data = await res.json();
+  const raw = data.content[0].text.trim();
+
+  // JSON抽出
+  const match = raw.match(/\{[\s\S]*\}/);
+  if (!match) throw new Error('JSONが返りませんでした: ' + raw.substring(0, 100));
+  return JSON.parse(match[0]);
+}
+
+// メイン処理
+async function runProcess() {
+  const apiKey = document.getElementById('apiKey').value.trim();
+  const instruction = document.getElementById('instruction').value.trim();
+
+  if (!apiKey) { alert('APIキーを入力してください'); return; }
+  if (!workbook) { alert('Excelファイルを読み込んでください'); return; }
+  if (!instruction) { alert('編集指示を入力してください'); return; }
+  if (originalData.length === 0) { alert('編集対象のデータがありません'); return; }
+
+  const btn = document.getElementById('runBtn');
+  btn.disabled = true;
+  btn.textContent = '⏳ 処理中...';
+
+  document.getElementById('progressWrap').classList.add('visible');
+  document.getElementById('progressLabel').style.display = 'block';
+  document.getElementById('resultSection').classList.remove('visible');
+  document.getElementById('resultCards').innerHTML = '';
+  editedData = [];
+
+  log(`処理開始: ${originalData.length}件`, 'info');
+  log(`指示: ${instruction.substring(0, 60)}...`, 'info');
+
+  let success = 0;
+  let failed = 0;
+
+  for (let i = 0; i < originalData.length; i++) {
+    const item = originalData[i];
+    setProgress(i, originalData.length);
+    log(`[${i + 1}/${originalData.length}] 処理中: ${item.title.substring(0, 25)}...`, 'processing');
+
+    try {
+      const result = await callClaude(apiKey, item.title, item.description, item.subtitle, instruction);
+
+      editedData.push({ ...item, ...result });
+      success++;
+      log(`✅ 完了: ${result.title}`, 'success');
+    } catch (err) {
+      log(`❌ エラー (行${item.rowIndex}): ${err.message}`, 'error');
+      editedData.push({ ...item, title: item.title, description: item.description, subtitle: item.subtitle });
+      failed++;
+    }
+
+    // レート制限対策
+    if (i < originalData.length - 1) await sleep(800);
+  }
+
+  setProgress(originalData.length, originalData.length);
+  log(`--- 完了: 成功${success}件 / 失敗${failed}件 ---`, success > 0 ? 'success' : 'error');
+
+  // 結果表示
+  showResults();
+
+  btn.disabled = false;
+  btn.textContent = '⚡ Claude で求人を生成する';
+}
+
+function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
+
+function showResults() {
+  const cards = document.getElementById('resultCards');
+  cards.innerHTML = editedData.map((d, i) => `
+    <div class="result-row-card">
+      <div class="result-row-num">JOB #${i + 1}</div>
+      <div class="result-field">
+        <div class="result-field-label">H列 職種名</div>
+        <div class="result-field-value">${escHtml(d.title)}</div>
+      </div>
+      <div class="result-field">
+        <div class="result-field-label">BF列 キャッチコピー</div>
+        <div class="result-field-value" style="color:var(--accent2);">${escHtml(d.subtitle)}</div>
+      </div>
+      <div class="result-field">
+        <div class="result-field-label">O列 仕事内容（冒頭）</div>
+        <div class="result-field-value" style="font-size:12px; color:var(--text-muted);">${escHtml(d.description.substring(0, 200))}${d.description.length > 200 ? '…' : ''}</div>
+      </div>
+    </div>
+  `).join('');
+  document.getElementById('resultSection').classList.add('visible');
+}
+
+function escHtml(s) {
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+// Excel ダウンロード
+function downloadExcel() {
+  if (!workbook || editedData.length === 0) return;
+
+  const ws = workbook.Sheets[workbook.SheetNames[0]];
+  const rows = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' });
+
+  // 編集データを反映
+  editedData.forEach((d, i) => {
+    const rowIdx = i + 1; // 0行目はヘッダー
+    if (rows[rowIdx]) {
+      rows[rowIdx][7]  = d.title;       // H列
+      rows[rowIdx][14] = d.description; // O列
+      rows[rowIdx][57] = d.subtitle;    // BF列
+    }
+  });
+
+  // 新しいシートに書き込み
+  const newWs = XLSX.utils.aoa_to_sheet(rows);
+  const newWb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(newWb, newWs, 'Sheet1');
+
+  // ファイル名（タイムスタンプ付き）
+  const now = new Date();
+  const ts = now.getFullYear().toString() +
+    String(now.getMonth()+1).padStart(2,'0') +
+    String(now.getDate()).padStart(2,'0') + '_' +
+    String(now.getHours()).padStart(2,'0') +
+    String(now.getMinutes()).padStart(2,'0') +
+    String(now.getSeconds()).padStart(2,'0');
+
+  const filename = `求人_${ts}.xlsx`;
+  XLSX.writeFile(newWb, filename);
+  log(`💾 ダウンロード: ${filename}`, 'success');
+}
+</script>
+</body>
+</html>
